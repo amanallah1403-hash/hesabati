@@ -6,13 +6,14 @@ V.day=()=>{
   const ps=live(D.purchases).filter(p=>p.date===dy);
   const es=live(D.expenses).filter(e=>e.date===dy);
   const lbl=new Date(dy+'T12:00:00').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const edt=(l,id)=>'<button class="del" onclick="editItem(\''+l+'\',\''+id+'\')">✏️</button>';
   const del=(l,id)=>'<button class="del" onclick="delItem(\''+l+'\',\''+id+'\')">🗑</button>';
   return '<div class="card"><div class="row"><button class="sm" onclick="dy=shiftDay(-1);render()">‹ السابق</button><input type="date" style="flex:1;min-width:130px" value="'+dy+'" onchange="dy=this.value||today();render()"><button class="sm" onclick="dy=shiftDay(1);render()">التالي ›</button></div><p class="muted" style="margin:8px 0 0;text-align:center">'+lbl+(dy===today()?' (النهاردة)':'')+'</p></div>'
    +'<div class="grid"><div class="stat"><span>مبيعات اليوم (قبل الضريبة)</span><b>'+M(r.net)+'</b></div><div class="stat tax"><span>ضريبة المبيعات</span><b>'+M(r.tax)+'</b></div><div class="stat"><span>مصروفات اليوم</span><b>'+M(r.exp)+'</b></div><div class="stat '+(r.np<0?'neg':'pos')+'"><span>صافي ربح اليوم</span><b>'+M(r.np)+'</b></div></div>'
    +'<div class="row"><button class="btn" onclick="saleForm()">+ بيع</button><button class="btn alt" onclick="purchaseForm()">+ مشتريات</button><button class="btn alt" onclick="expForm()">+ مصروف</button></div>'
-   +'<div class="card"><b>🧾 المبيعات ('+ss.length+')</b>'+(ss.length?ss.map(s=>'<div class="item"><div><b>'+esc(prodName(s.pid))+'</b><div class="muted">'+f(s.qty)+' × '+f(s.price)+'</div></div><b>'+M(saleCalc(s).gross)+'</b>'+del('sales',s.id)+'</div>').join(''):'<p class="muted">مفيش مبيعات في اليوم ده.</p>')+'</div>'
-   +'<div class="card"><b>📦 المشتريات ('+ps.length+')</b>'+(ps.length?ps.map(p=>'<div class="item"><div><b>'+esc(prodName(p.pid))+'</b><div class="muted">'+f(p.qty)+' × '+f(p.cost)+'</div></div><b>'+M(p.qty*p.cost)+'</b>'+del('purchases',p.id)+'</div>').join(''):'<p class="muted">مفيش مشتريات في اليوم ده.</p>')+'</div>'
-   +'<div class="card"><b>💸 المصروفات ('+es.length+')</b>'+(es.length?es.map(e=>'<div class="item"><div><b>'+esc(e.desc)+'</b></div><b>'+M(e.amount)+'</b>'+del('expenses',e.id)+'</div>').join(''):'<p class="muted">مفيش مصروفات في اليوم ده.</p>')+'</div>';
+   +'<div class="card"><b>🧾 المبيعات ('+ss.length+')</b>'+(ss.length?ss.map(s=>'<div class="item"><div><b>'+esc(prodName(s.pid))+'</b><div class="muted">'+f(s.qty)+' × '+f(s.price)+'</div></div><b>'+M(saleCalc(s).gross)+'</b>'+edt('sales',s.id)+del('sales',s.id)+'</div>').join(''):'<p class="muted">مفيش مبيعات في اليوم ده.</p>')+'</div>'
+   +'<div class="card"><b>📦 المشتريات ('+ps.length+')</b>'+(ps.length?ps.map(p=>'<div class="item"><div><b>'+esc(prodName(p.pid))+'</b><div class="muted">'+f(p.qty)+' × '+f(p.cost)+(p.adj?' • '+esc(p.reason||'جرد'):'')+'</div></div><b>'+M(p.qty*p.cost)+'</b>'+(p.adj?'':edt('purchases',p.id))+del('purchases',p.id)+'</div>').join(''):'<p class="muted">مفيش مشتريات في اليوم ده.</p>')+'</div>'
+   +'<div class="card"><b>💸 المصروفات ('+es.length+')</b>'+(es.length?es.map(e=>'<div class="item"><div><b>'+esc(e.desc)+'</b></div><b>'+M(e.amount)+'</b>'+edt('expenses',e.id)+del('expenses',e.id)+'</div>').join(''):'<p class="muted">مفيش مصروفات في اليوم ده.</p>')+'</div>';
 };
 function purchaseForm(pid){
   const ps=live(D.products).filter(p=>kindOf(p)!=='prod');
@@ -21,6 +22,7 @@ function purchaseForm(pid){
    +(pid?'':'<label>الصنف</label><select id="upid" onchange="$(\'uc\').value=avgCost(D,this.value)||\'\'">'+ps.map(p=>'<option value="'+p.id+'">'+esc(p.name)+(p.unit?' ('+esc(p.unit)+')':'')+'</option>').join('')+'</select>')
    +'<label>الكمية'+(pid&&D.products.find(x=>x.id===pid).unit?' ('+esc(D.products.find(x=>x.id===pid).unit)+')':'')+'</label><input id="uq" inputmode="decimal">'
    +'<label>سعر الوحدة (بوحدة الشراء)</label><input id="uc" inputmode="decimal" value="'+((pid?avgCost(D,pid):avgCost(D,ps[0].id))||'')+'">'
+   +'<label>ضريبة القيمة المضافة على الفاتورة % (اكتب 0 لو معفاة)</label><input id="uv" inputmode="decimal" value="'+(D.settings.pvat||0)+'">'
    +'<label>التاريخ</label><input id="ud" type="date" value="'+dy+'">'
    +'<button class="btn" onclick="savePurchase(\''+(pid||'')+'\')">حفظ</button>');
 }
@@ -28,7 +30,7 @@ function savePurchase(pid){
   pid=pid||$('upid').value;
   const q=num($('uq').value),c=num($('uc').value);
   if(q<=0){toast('اكتب الكمية');return}
-  D.purchases.push({id:uid(),date:$('ud').value||today(),pid:pid,qty:q,cost:c,updatedAt:Date.now()});
+  D.purchases.push({id:uid(),date:$('ud').value||today(),pid:pid,qty:q,cost:c,vatr:num($('uv').value),updatedAt:Date.now()});
   save();closeM();render();toast('تمت إضافة المشتريات');
 }
 function saleForm(){
@@ -71,5 +73,28 @@ function saveExp(){
   if(!d||a<=0){toast('اكتب البيان والمبلغ');return}
   D.expenses.push({id:uid(),date:$('edt').value||today(),desc:d,amount:a,updatedAt:Date.now()});
   save();closeM();render();
+}
+function editItem(l,id){
+  const x=D[l].find(i=>i.id===id);if(!x)return;
+  let h='<h3>تعديل</h3>';
+  if(l==='expenses')h+='<label>البيان</label><input id="e1" value="'+esc(x.desc)+'"><label>المبلغ</label><input id="e2" inputmode="decimal" value="'+x.amount+'">';
+  else h+='<label>الكمية</label><input id="e1" inputmode="decimal" value="'+x.qty+'"><label>'+(l==='sales'?'سعر الوحدة':'سعر الوحدة (بوحدة الشراء)')+'</label><input id="e2" inputmode="decimal" value="'+(l==='sales'?x.price:x.cost)+'">';
+  h+='<label>التاريخ</label><input id="e3" type="date" value="'+(x.date||today())+'"><button class="btn" onclick="saveEdit(\''+l+'\',\''+id+'\')">حفظ التعديل</button>';
+  modal(h);
+}
+function saveEdit(l,id){
+  const x=D[l].find(i=>i.id===id);if(!x)return;
+  if(l==='expenses'){
+    const d=$('e1').value.trim(),a=num($('e2').value);
+    if(!d||a<=0){toast('اكتب البيان والمبلغ');return}
+    x.desc=d;x.amount=a;
+  }else{
+    const q=num($('e1').value),v=num($('e2').value);
+    if(q<=0){toast('اكتب الكمية');return}
+    if(l==='sales'){if(x.cons&&x.qty>0){const r=q/x.qty;x.cons=x.cons.map(c=>({rid:c.rid,q:c.q*r}))}x.qty=q;x.price=v}
+    else{x.qty=q;x.cost=v}
+  }
+  x.date=$('e3').value||x.date;x.updatedAt=Date.now();
+  save();closeM();render();toast('تم التعديل');
 }
 App.tab('day','📅','اليومية',10);

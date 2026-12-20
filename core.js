@@ -19,11 +19,12 @@ function saleCalc(s){
 }
 function report(D,ym,incRate){
   const inM=x=>!ym||(x.date||'').startsWith(ym);
-  let net=0,tax=0,cogs=0,n=0,exp=0;
+  let net=0,tax=0,cogs=0,n=0,exp=0,ptax=0,waste=0;
   for(const s of live(D.sales).filter(inM)){const c=saleCalc(s);net+=c.net;tax+=c.tax;cogs+=c.cogs;n++}
   for(const e of live(D.expenses).filter(inM))exp+=e.amount;
-  const gp=net-cogs,np=gp-exp,it=Math.max(0,np)*(incRate||0)/100;
-  return{n:n,net:net,tax:tax,cogs:cogs,gp:gp,exp:exp,np:np,it:it,after:np-it};
+  for(const p of live(D.purchases).filter(inM)){if(p.adj){if(p.qty<0)waste+=-p.qty*p.cost}else ptax+=p.qty*p.cost*(p.vatr||0)/100}
+  const gp=net-cogs,np=gp-exp-waste,it=Math.max(0,np)*(incRate||0)/100;
+  return{n:n,net:net,tax:tax,cogs:cogs,gp:gp,exp:exp,waste:waste,ptax:ptax,due:tax-ptax,np:np,it:it,after:np-it};
 }
 function exportObj(D){return{app:'hesabati',v:1,name:D.settings.name,at:Date.now(),products:D.products,purchases:D.purchases,sales:D.sales,expenses:D.expenses}}
 function b64(buf){let s='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
@@ -61,7 +62,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f=n=>(+n).toLocaleString('en-US',{maximumFractionDigits:2});
 const M=n=>f(n)+' '+esc(D.settings.cur);
-const blank=()=>({settings:{name:'نشاطي',cur:'ج.م',vat:14,incl:false,inc:0},products:[],purchases:[],sales:[],expenses:[]});
+const blank=()=>({settings:{name:'نشاطي',cur:'ج.م',vat:14,incl:false,inc:0,pvat:0},products:[],purchases:[],sales:[],expenses:[]});
 const App={ver:'2.0',mods:{},errs:[],tabs:[],
   tab(id,icon,label,order){this.tabs=this.tabs.filter(t=>t[0]!==id);this.tabs.push([id,icon,label,order||50]);this.tabs.sort((a,b)=>a[3]-b[3])},
   fail(name,e){const m=String(e&&e.message||e);if(this.errs.some(x=>x.name===name&&x.msg===m))return;this.errs.push({name:name,msg:m});if(this.mods[name])this.mods[name].ok=false;else this.mods[name]={ok:false}}};
@@ -75,7 +76,11 @@ function modal(h){$('modal').innerHTML='<div class="sheet">'+h+'</div>';$('modal
 function closeM(){$('modal').classList.remove('on');$('modal').innerHTML=''}
 const prodName=id=>{const p=D.products.find(x=>x.id===id);return p?p.name:'—'};
 function repGrid(r){
-  const it=[['المبيعات (قبل الضريبة)',r.net],['ضريبة المبيعات المحصّلة',r.tax,'tax'],['تكلفة البضاعة المباعة',r.cogs],['مجمل الربح',r.gp,r.gp<0?'neg':'pos'],['المصروفات',r.exp],['صافي الربح',r.np,r.np<0?'neg':'pos'],['ضريبة الدخل التقديرية',r.it,'tax'],['الربح بعد ضريبة الدخل',r.after,r.after<0?'neg':'pos']];
+  const it=[['المبيعات (قبل الضريبة)',r.net],['ضريبة المبيعات المحصّلة',r.tax,'tax']];
+  if(r.ptax>0)it.push(['ضريبة المشتريات (تُخصم)',r.ptax,'tax'],['صافي الضريبة المستحقة',r.due,'tax']);
+  it.push(['تكلفة البضاعة المباعة',r.cogs],['مجمل الربح',r.gp,r.gp<0?'neg':'pos'],['المصروفات',r.exp]);
+  if(r.waste>0)it.push(['هالك وفاقد',r.waste,'neg']);
+  it.push(['صافي الربح',r.np,r.np<0?'neg':'pos'],['ضريبة الدخل التقديرية',r.it,'tax'],['الربح بعد ضريبة الدخل',r.after,r.after<0?'neg':'pos']);
   return '<div class="grid">'+it.map(a=>'<div class="stat '+(a[2]||'')+'"><span>'+a[0]+'</span><b>'+M(a[1])+'</b></div>').join('')+'</div><p class="muted">عدد فواتير البيع: '+r.n+'</p>';
 }
 

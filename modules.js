@@ -1,3 +1,3 @@
 // قائمة وحدات البرنامج. كل اسم هنا = ملف بنفس الاسم + .js
 // لإضافة ميزة جديدة: ارفع ملفها، وضيف اسمها هنا.
-window.MODULES=['mod-day','mod-stock','mod-report','mod-share','mod-settings'];
+window.MODULES=['mod-day','mod-stock','mod-adjust','mod-report','mod-share','mod-settings'];

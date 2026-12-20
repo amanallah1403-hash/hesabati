@@ -4,6 +4,7 @@ V.set=()=>{const s=D.settings;return '<div class="card"><h3>⚙️ الإعدا�
   +'<label>العملة</label><input id="s_cur" value="'+esc(s.cur)+'">'
   +'<label>نسبة ضريبة المبيعات %</label><input id="s_vat" inputmode="decimal" value="'+s.vat+'">'
   +'<label>أسعار البيع</label><select id="s_incl"><option value="0"'+(s.incl?'':' selected')+'>بدون ضريبة (الضريبة تُضاف فوقها)</option><option value="1"'+(s.incl?' selected':'')+'>شاملة الضريبة</option></select>'
+  +'<label>ضريبة المشتريات الافتراضية % (بتتخصم من ضريبة المبيعات. 0 لو مفيش)</label><input id="s_pvat" inputmode="decimal" value="'+(s.pvat||0)+'">'
   +'<label>نسبة ضريبة الدخل التقديرية على الربح %</label><input id="s_inc" inputmode="decimal" value="'+s.inc+'">'
   +'<button class="btn" onclick="saveSettings()">حفظ الإعدادات</button></div>'
   +'<div class="card"><button class="btn alt" onclick="installApp()">📲 تثبيت التطبيق على الموبايل</button><button class="btn red" onclick="wipe()">مسح كل البيانات</button></div>'
@@ -14,7 +15,7 @@ V.set=()=>{const s=D.settings;return '<div class="card"><h3>⚙️ الإعدا�
 
 function saveSettings(){
   const s=D.settings;s.name=$('s_name').value.trim()||'نشاطي';s.cur=$('s_cur').value.trim()||'ج.م';
-  s.vat=num($('s_vat').value);s.incl=$('s_incl').value==='1';s.inc=num($('s_inc').value);
+  s.vat=num($('s_vat').value);s.incl=$('s_incl').value==='1';s.inc=num($('s_inc').value);s.pvat=num($('s_pvat').value);
   save();render();toast('تم الحفظ');
 }
 function wipe(){
