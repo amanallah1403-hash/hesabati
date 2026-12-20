@@ -29,12 +29,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Keep the same signing key between builds
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: hesabati-signing-key-v1
-
       - name: Prepare web files
         run: |
           mkdir -p www
@@ -61,8 +55,16 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk hesabati.apk
+      - name: Sign APK with our own permanent key
+        env:
+          KS_B64: ${{ secrets.HESABATI_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "Secret HESABATI_KEYSTORE_B64 is missing"; exit 1; fi
+          echo "$KS_B64" | base64 -d > hesabati.keystore
+          SIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$SIGNER" sign --ks hesabati.keystore --ks-pass pass:hesabati-key-2026 --key-pass pass:hesabati-key-2026 --ks-key-alias hesabati --out hesabati.apk android/app/build/outputs/apk/debug/app-debug.apk
+          "$SIGNER" verify --print-certs hesabati.apk
+          rm hesabati.keystore
 
       - name: Publish APK to Releases
         uses: softprops/action-gh-release@v2
@@ -78,4 +80,5 @@ jobs:
         with:
           name: hesabati-apk
           path: hesabati.apk
+
           
