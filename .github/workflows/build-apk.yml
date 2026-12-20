@@ -1,0 +1,81 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'index.html'
+      - 'style.css'
+      - '*.js'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Keep the same signing key between builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: hesabati-signing-key-v1
+
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          cp index.html style.css modules.js core.js sw.js manifest.json icon-192.png icon-512.png www/
+          cp mod-*.js www/
+
+      - name: Create Capacitor project
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/share
+          npx cap init Hesabati com.hesabati.app --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: App name and icon
+        run: |
+          sed -i 's#<string name="app_name">.*</string>#<string name="app_name">حساباتي</string>#' android/app/src/main/res/values/strings.xml
+          sed -i 's#<string name="title_activity_main">.*</string>#<string name="title_activity_main">حساباتي</string>#' android/app/src/main/res/values/strings.xml
+          find android/app/src/main/res -name 'ic_launcher*.png' -exec cp icon-192.png {} \; || true
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk hesabati.apk
+
+      - name: Publish APK to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Hesabati APK
+          body: Latest Android build. Download hesabati.apk and install it.
+          files: hesabati.apk
+          overwrite_files: true
+
+      - name: Keep a copy as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hesabati-apk
+          path: hesabati.apk
+          
