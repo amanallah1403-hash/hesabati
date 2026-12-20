@@ -8,6 +8,7 @@ V.set=()=>{const s=D.settings;return '<div class="card"><h3>⚙️ الإعدا�
   +'<label>نسبة ضريبة الدخل التقديرية على الربح %</label><input id="s_inc" inputmode="decimal" value="'+s.inc+'">'
   +'<button class="btn" onclick="saveSettings()">حفظ الإعدادات</button></div>'
   +'<div class="card"><button class="btn alt" onclick="installApp()">📲 تثبيت التطبيق على الموبايل</button><button class="btn red" onclick="wipe()">مسح كل البيانات</button></div>'
+  +App.html('set')
   +'<div class="card"><h3>🧩 وحدات البرنامج (نسخة '+App.ver+')</h3>'+Object.keys(App.mods).map(n=>'<div class="mod"><span>'+esc(n)+'</span><span>'+(App.mods[n].ok?'✅':'❌')+'</span></div>').join('')
   +'<p class="muted">نسخة تلقائية من بياناتك: '+snapText()+'</p><button class="btn alt" onclick="restoreSnap()">↩️ استرجاع النسخة التلقائية</button></div>'
   +'<p class="muted">🔒 بياناتك محفوظة داخل تليفونك فقط ومش بتترفع على النت. امسح بيانات Chrome أو احذف التطبيق = تضيع، فخد نسخة احتياطية من صفحة "مشاركة".</p>'

@@ -10,8 +10,9 @@ V.day=()=>{
   const del=(l,id)=>'<button class="del" onclick="delItem(\''+l+'\',\''+id+'\')">🗑</button>';
   return '<div class="card"><div class="row"><button class="sm" onclick="dy=shiftDay(-1);render()">‹ السابق</button><input type="date" style="flex:1;min-width:130px" value="'+dy+'" onchange="dy=this.value||today();render()"><button class="sm" onclick="dy=shiftDay(1);render()">التالي ›</button></div><p class="muted" style="margin:8px 0 0;text-align:center">'+lbl+(dy===today()?' (النهاردة)':'')+'</p></div>'
    +'<div class="grid"><div class="stat"><span>مبيعات اليوم (قبل الضريبة)</span><b>'+M(r.net)+'</b></div><div class="stat tax"><span>ضريبة المبيعات</span><b>'+M(r.tax)+'</b></div><div class="stat"><span>مصروفات اليوم</span><b>'+M(r.exp)+'</b></div><div class="stat '+(r.np<0?'neg':'pos')+'"><span>صافي ربح اليوم</span><b>'+M(r.np)+'</b></div></div>'
+   +payLine(ss)
    +'<div class="row"><button class="btn" onclick="saleForm()">+ بيع</button><button class="btn alt" onclick="purchaseForm()">+ مشتريات</button><button class="btn alt" onclick="expForm()">+ مصروف</button></div>'
-   +'<div class="card"><b>🧾 المبيعات ('+ss.length+')</b>'+(ss.length?ss.map(s=>'<div class="item"><div><b>'+esc(prodName(s.pid))+'</b><div class="muted">'+f(s.qty)+' × '+f(s.price)+'</div></div><b>'+M(saleCalc(s).gross)+'</b>'+edt('sales',s.id)+del('sales',s.id)+'</div>').join(''):'<p class="muted">مفيش مبيعات في اليوم ده.</p>')+'</div>'
+   +'<div class="card"><b>🧾 المبيعات ('+ss.length+')</b>'+(ss.length?salesRows(ss,edt,del):'<p class="muted">مفيش مبيعات في اليوم ده.</p>')+'</div>'
    +'<div class="card"><b>📦 المشتريات ('+ps.length+')</b>'+(ps.length?ps.map(p=>'<div class="item"><div><b>'+esc(prodName(p.pid))+'</b><div class="muted">'+f(p.qty)+' × '+f(p.cost)+(p.adj?' • '+esc(p.reason||'جرد'):'')+'</div></div><b>'+M(p.qty*p.cost)+'</b>'+(p.adj?'':edt('purchases',p.id))+del('purchases',p.id)+'</div>').join(''):'<p class="muted">مفيش مشتريات في اليوم ده.</p>')+'</div>'
    +'<div class="card"><b>💸 المصروفات ('+es.length+')</b>'+(es.length?es.map(e=>'<div class="item"><div><b>'+esc(e.desc)+'</b></div><b>'+M(e.amount)+'</b>'+edt('expenses',e.id)+del('expenses',e.id)+'</div>').join(''):'<p class="muted">مفيش مصروفات في اليوم ده.</p>')+'</div>';
 };
@@ -73,6 +74,25 @@ function saveExp(){
   if(!d||a<=0){toast('اكتب البيان والمبلغ');return}
   D.expenses.push({id:uid(),date:$('edt').value||today(),desc:d,amount:a,updatedAt:Date.now()});
   save();closeM();render();
+}
+function payLine(ss){
+  if(!ss.some(s=>s.pay))return '';
+  const p={};ss.forEach(s=>{const k=s.pay||'كاش';p[k]=(p[k]||0)+saleCalc(s).gross});
+  return '<p class="muted" style="margin:0 4px 8px">💳 '+Object.keys(p).map(k=>esc(k)+': '+M(p[k])).join(' • ')+'</p>';
+}
+function salesRows(ss,edt,del){
+  const g={},order=[];
+  for(const s of ss){const k=s.inv||s.id;if(!g[k]){g[k]=[];order.push(k)}g[k].push(s)}
+  return order.map(k=>{const L=g[k];
+    if(!L[0].inv){const s=L[0];return '<div class="item"><div><b>'+esc(prodName(s.pid))+'</b><div class="muted">'+f(s.qty)+' × '+f(s.price)+'</div></div><b>'+M(saleCalc(s).gross)+'</b>'+edt('sales',s.id)+del('sales',s.id)+'</div>'}
+    let tot=0,ds=0;L.forEach(s=>{tot+=saleCalc(s).gross;ds+=((s.lp||s.price)-s.price)*s.qty});
+    return '<div class="item"><div><b>فاتورة ('+L.length+' أصناف) • '+esc(L[0].pay||'كاش')+'</b><div class="muted">'+L.map(s=>esc(prodName(s.pid))+' ×'+f(s.qty)).join('، ')+(ds>0.005?' • خصم '+f(ds):'')+'</div></div><b>'+M(tot)+'</b><button class="del" onclick="delInv(\''+L[0].inv+'\')">🗑</button></div>';
+  }).join('');
+}
+function delInv(inv){
+  if(!confirm('حذف الفاتورة كلها؟'))return;
+  D.sales.forEach(s=>{if(s.inv===inv){s.deleted=true;s.updatedAt=Date.now()}});
+  save();render();
 }
 function editItem(l,id){
   const x=D[l].find(i=>i.id===id);if(!x)return;
